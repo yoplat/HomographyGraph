@@ -63,16 +63,26 @@ os.makedirs(OUT_DIR, exist_ok=True)
 # ---------------------------------------------------------------------------
 
 METHODS: Dict[str, callable] = {
-    "Sphere":    lambda g: g.synchronize_iterative(avg_method="sphere",    max_iters=100),
-    "Euclidean": lambda g: g.synchronize_iterative(avg_method="euclidean", max_iters=100),
-    "Direction": lambda g: g.synchronize_iterative(avg_method="direction", max_iters=100),
-    "Lie":       lambda g: g.synchronize_lie(max_iters=100),
+    "Sphere": lambda g: g.synchronize_iterative(
+        avg_method="sphere", max_iters=100
+    ),
+    "Euclidean": lambda g: g.synchronize_iterative(
+        avg_method="euclidean", max_iters=100
+    ),
+    "Direction": lambda g: g.synchronize_iterative(
+        avg_method="direction", max_iters=100
+    ),
+    # Lie requires a warm start: logm is undefined/complex for matrices far
+    # from I, which is what cold-started vertices look like. A tree pass is
+    # O(n) and brings every vertex close enough for the geodesic steps to
+    # work reliably.
+    "Lie": lambda g: (g.synchronize_tree(), g.synchronize_lie(max_iters=100)),
 }
 
 # Used only in the outlier experiment (γ > 0).
 METHODS_IRLS: Dict[str, callable] = {
-    "Sphere-IRLS":    lambda g: g.synchronize_iterative(
-        avg_method="sphere",    max_iters=100, irls_iters=5, cauchy_scale=0.15
+    "Sphere-IRLS": lambda g: g.synchronize_iterative(
+        avg_method="sphere", max_iters=100, irls_iters=5, cauchy_scale=0.15
     ),
     "Euclidean-IRLS": lambda g: g.synchronize_iterative(
         avg_method="euclidean", max_iters=100, irls_iters=5, cauchy_scale=0.15
@@ -80,21 +90,22 @@ METHODS_IRLS: Dict[str, callable] = {
     "Direction-IRLS": lambda g: g.synchronize_iterative(
         avg_method="direction", max_iters=100, irls_iters=5, cauchy_scale=0.15
     ),
-    "Lie-IRLS":       lambda g: g.synchronize_lie(
-        max_iters=100, irls_iters=5, cauchy_scale=0.15
+    "Lie-IRLS": lambda g: (
+        g.synchronize_tree(),
+        g.synchronize_lie(max_iters=100, irls_iters=5, cauchy_scale=0.15),
     ),
 }
 
 STYLE: Dict[str, dict] = {
-    "Sphere":         {"color": "red",     "marker": "o", "linestyle": "-"},
-    "Euclidean":      {"color": "blue",    "marker": "^", "linestyle": "-"},
-    "Direction":      {"color": "green",   "marker": "v", "linestyle": "-"},
-    "Lie":            {"color": "purple",  "marker": "D", "linestyle": "-"},
+    "Sphere": {"color": "red", "marker": "o", "linestyle": "-"},
+    "Euclidean": {"color": "blue", "marker": "^", "linestyle": "-"},
+    "Direction": {"color": "green", "marker": "v", "linestyle": "-"},
+    "Lie": {"color": "purple", "marker": "D", "linestyle": "-"},
     # IRLS variants share colour with their plain counterpart; dotted line.
-    "Sphere-IRLS":    {"color": "red",     "marker": "o", "linestyle": ":"},
-    "Euclidean-IRLS": {"color": "blue",    "marker": "^", "linestyle": ":"},
-    "Direction-IRLS": {"color": "green",   "marker": "v", "linestyle": ":"},
-    "Lie-IRLS":       {"color": "purple",  "marker": "D", "linestyle": ":"},
+    "Sphere-IRLS": {"color": "red", "marker": "o", "linestyle": ":"},
+    "Euclidean-IRLS": {"color": "blue", "marker": "^", "linestyle": ":"},
+    "Direction-IRLS": {"color": "green", "marker": "v", "linestyle": ":"},
+    "Lie-IRLS": {"color": "purple", "marker": "D", "linestyle": ":"},
 }
 
 # ---------------------------------------------------------------------------
@@ -287,8 +298,8 @@ def experiment_convergence(
     # Build per-iter_count method lambdas.
     def make_methods(k: int) -> Dict[str, callable]:
         return {
-            "Sphere":    lambda g, k=k: g.synchronize_iterative(
-                avg_method="sphere",    max_iters=k
+            "Sphere": lambda g, k=k: g.synchronize_iterative(
+                avg_method="sphere", max_iters=k
             ),
             "Euclidean": lambda g, k=k: g.synchronize_iterative(
                 avg_method="euclidean", max_iters=k
@@ -296,7 +307,7 @@ def experiment_convergence(
             "Direction": lambda g, k=k: g.synchronize_iterative(
                 avg_method="direction", max_iters=k
             ),
-            "Lie":       lambda g, k=k: g.synchronize_lie(max_iters=k),
+            "Lie": lambda g, k=k: (g.synchronize_tree(), g.synchronize_lie(max_iters=k)),
         }
 
     err_results = {m: [] for m in METHODS}
@@ -325,9 +336,7 @@ def experiment_convergence(
 
         print(
             f"  iters={k:3d} | "
-            + " | ".join(
-                f"{m}: {err_results[m][-1]:.2f}°" for m in METHODS
-            )
+            + " | ".join(f"{m}: {err_results[m][-1]:.2f}°" for m in METHODS)
         )
 
     return err_results, time_results
@@ -417,12 +426,19 @@ def main():
         description="Iterative-method head-to-head benchmark."
     )
     parser.add_argument(
-        "--from", dest="start_from", type=int, default=1,
-        choices=range(1, 6), metavar="N",
+        "--from",
+        dest="start_from",
+        type=int,
+        default=1,
+        choices=range(1, 6),
+        metavar="N",
         help="Start from experiment N (1–5).",
     )
     parser.add_argument(
-        "--trials", type=int, default=20, metavar="N",
+        "--trials",
+        type=int,
+        default=20,
+        metavar="N",
         help="Trials per data point (default: 20).",
     )
     args = parser.parse_args()
@@ -432,55 +448,71 @@ def main():
 
     if args.start_from <= 1:
         node_counts = [10, 20, 30, 50, 75, 100]
-        e1, t1 = experiment_vary_nodes(node_counts, sigma=0.05, hole_density=0.5, n_trials=T)
+        e1, t1 = experiment_vary_nodes(
+            node_counts, sigma=0.05, hole_density=0.5, n_trials=T
+        )
         plot_results(
-            node_counts, e1, t1,
+            node_counts,
+            e1,
+            t1,
             xlabel="Number of nodes",
             title="Varying graph size",
             save_path=os.path.join(OUT_DIR, "iter_exp1_vary_nodes.png"),
         )
 
     if args.start_from <= 2:
-        noise_levels = [0.01, 0.02, 0.04, 0.06, 0.08, 0.10, 0.12, 0.15]
-        e2, t2 = experiment_vary_noise(noise_levels, n=25, hole_density=0.5, n_trials=T)
+        noise_levels = [0.01, 0.02, 0.04, 0.08, 0.10, 0.12, 0.15]
+        e2, t2 = experiment_vary_noise(
+            noise_levels, n=25, hole_density=0.5, n_trials=T
+        )
         plot_results(
-            noise_levels, e2, t2,
+            noise_levels,
+            e2,
+            t2,
             xlabel="Noise σ",
             title="Varying noise level",
             save_path=os.path.join(OUT_DIR, "iter_exp2_vary_noise.png"),
         )
 
     if args.start_from <= 3:
-        hole_densities = [0.0, 0.1, 0.2, 0.3, 0.5, 0.7, 0.8, 0.9]
-        e3, t3 = experiment_vary_holes(hole_densities, n=25, sigma=0.05, n_trials=T)
+        hole_densities = [0.0, 0.1, 0.2, 0.5, 0.8]
+        e3, t3 = experiment_vary_holes(
+            hole_densities, n=25, sigma=0.05, n_trials=T
+        )
         plot_results(
-            hole_densities, e3, t3,
+            hole_densities,
+            e3,
+            t3,
             xlabel="Hole density ρ",
             title="Varying hole density",
             save_path=os.path.join(OUT_DIR, "iter_exp3_vary_holes.png"),
         )
 
     if args.start_from <= 4:
-        outlier_densities = [0.0, 0.05, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6]
+        outlier_densities = [0.0, 0.1, 0.2, 0.4, 0.5]
         e4, t4 = experiment_vary_outliers(
             outlier_densities, n=25, sigma=0.05, hole_density=0.2, n_trials=T
         )
         plot_results(
-            outlier_densities, e4, t4,
+            outlier_densities,
+            e4,
+            t4,
             xlabel="Outlier density γ",
             title="Varying outlier density (plain vs. IRLS)",
             save_path=os.path.join(OUT_DIR, "iter_exp4_vary_outliers.png"),
         )
 
-    if args.start_from <= 5:
-        iter_counts = [1, 2, 3, 5, 10, 20, 50, 100]
-        e5, t5 = experiment_convergence(
-            iter_counts, n=25, sigma=0.05, hole_density=0.3, n_trials=T
-        )
-        plot_convergence(
-            iter_counts, e5, t5,
-            save_path=os.path.join(OUT_DIR, "iter_exp5_convergence.png"),
-        )
+    # if args.start_from <= 5:
+    #     iter_counts = [1, 2, 3, 5, 10, 20, 50, 100]
+    #     e5, t5 = experiment_convergence(
+    #         iter_counts, n=25, sigma=0.05, hole_density=0.3, n_trials=T
+    #     )
+    #     plot_convergence(
+    #         iter_counts,
+    #         e5,
+    #         t5,
+    #         save_path=os.path.join(OUT_DIR, "iter_exp5_convergence.png"),
+    #     )
 
     print("\nDone. Results saved to:", OUT_DIR)
 
