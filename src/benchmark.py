@@ -32,6 +32,7 @@ References
     to Multiple-View Homography Estimation", IEEE WACV 2011.
 """
 
+import os
 import numpy as np
 import matplotlib.pyplot as plt
 import time
@@ -47,6 +48,10 @@ from graph import (
     build_multilane_graph,
 )
 from mosaic import create_graph_from_images, calculate_reprojection_error
+
+# Output directory for all PNG results.
+OUT_DIR = os.path.join(os.path.dirname(__file__), "..", "results", "benchmark")
+os.makedirs(OUT_DIR, exist_ok=True)
 
 # Reproducibility.
 SEED = 42
@@ -87,7 +92,7 @@ METHODS_IRLS = {
         avg_method="direction", max_iters=100, irls_iters=5, cauchy_scale=0.15
     ),
     "Lie-IRLS": lambda g: g.synchronize_lie(
-    max_iters=100, irls_iters=5, cauchy_scale=0.15
+        max_iters=100, irls_iters=5, cauchy_scale=0.15
     ),
 }
 
@@ -532,7 +537,7 @@ STYLE = {
     "Sphere-IRLS": {"color": "red", "marker": "o", "linestyle": ":"},
     "Euclidean-IRLS": {"color": "blue", "marker": "^", "linestyle": ":"},
     "Direction-IRLS": {"color": "green", "marker": "v", "linestyle": ":"},
-    "Lie":      {"color": "darkcyan", "marker": "P", "linestyle": "-"},
+    "Lie": {"color": "darkcyan", "marker": "P", "linestyle": "-"},
     "Lie-IRLS": {"color": "darkcyan", "marker": "P", "linestyle": ":"},
 }
 
@@ -652,7 +657,7 @@ def main(start_from: int = 1):
             time1,
             xlabel="Number of Nodes",
             title="Varying graph size",
-            save_path="exp1_vary_nodes.png",
+            save_path=os.path.join(OUT_DIR, "exp1_vary_nodes.png"),
         )
 
     # ---- Experiment 2: varying noise ----
@@ -667,7 +672,7 @@ def main(start_from: int = 1):
             time2,
             xlabel="Noise σ",
             title="Varying noise level",
-            save_path="exp2_vary_noise.png",
+            save_path=os.path.join(OUT_DIR, "exp2_vary_noise.png"),
         )
 
     # ---- Experiment 3: varying hole density ----
@@ -682,7 +687,7 @@ def main(start_from: int = 1):
             time3,
             xlabel="Hole Density ρ",
             title="Varying hole density",
-            save_path="exp3_vary_holes.png",
+            save_path=os.path.join(OUT_DIR, "exp3_vary_holes.png"),
         )
 
     # ---- Experiment 4: varying outlier density ----
@@ -701,7 +706,7 @@ def main(start_from: int = 1):
             time4,
             xlabel="Outlier Density γ",
             title="Varying outlier density (plain vs. IRLS)",
-            save_path="exp4_vary_outliers.png",
+            save_path=os.path.join(OUT_DIR, "exp4_vary_outliers.png"),
         )
 
     # ---- Experiment 5: real image data ----
@@ -714,7 +719,7 @@ def main(start_from: int = 1):
             err5,
             time5,
             title="Real image data benchmark",
-            save_path="exp5_real_data.png",
+            save_path=os.path.join(OUT_DIR, "exp5_real_data.png"),
         )
 
     # ---- Summary ----
@@ -758,7 +763,7 @@ def main(start_from: int = 1):
 
 
 def save_combined_results(
-    save_path: str = "benchmark_results.png",
+    save_path: str = None,
 ) -> None:
     """
     Tile all available per-experiment PNGs into a single overview figure.
@@ -768,15 +773,20 @@ def save_combined_results(
     (earlier experiment images from a previous run are still included).
     Layout: two experiments per row, left-aligned.
     """
-    import os
     import matplotlib.image as mpimg
 
+    if save_path is None:
+        save_path = os.path.join(OUT_DIR, "benchmark_results.png")
+
     candidates = [
-        "exp1_vary_nodes.png",
-        "exp2_vary_noise.png",
-        "exp3_vary_holes.png",
-        "exp4_vary_outliers.png",
-        "exp5_real_data.png",
+        os.path.join(OUT_DIR, name)
+        for name in [
+            "exp1_vary_nodes.png",
+            "exp2_vary_noise.png",
+            "exp3_vary_holes.png",
+            "exp4_vary_outliers.png",
+            "exp5_real_data.png",
+        ]
     ]
     images = [
         (name, mpimg.imread(name))

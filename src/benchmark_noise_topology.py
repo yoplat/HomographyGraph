@@ -34,6 +34,9 @@ import os
 
 sys.path.insert(0, os.path.dirname(__file__))
 
+OUT_DIR = os.path.join(os.path.dirname(__file__), "..", "results", "benchmark_noise_topology")
+os.makedirs(OUT_DIR, exist_ok=True)
+
 from graph import (
     Graph,
     build_synthetic_graph,
@@ -524,21 +527,21 @@ def main():
     plot_grid(
         results,
         noise_levels,
-        save_path="exp_noise_topology_grid.png",
+        save_path=os.path.join(OUT_DIR, "exp_noise_topology_grid.png"),
     )
 
     if not args.no_method_plot:
         plot_method_comparison(
             results,
             noise_levels,
-            save_path="exp_noise_topology_methods.png",
+            save_path=os.path.join(OUT_DIR, "exp_noise_topology_methods.png"),
         )
 
     if not args.no_heatmap:
         plot_heatmap(
             results,
             noise_levels,
-            save_path="exp_noise_topology_heatmap.png",
+            save_path=os.path.join(OUT_DIR, "exp_noise_topology_heatmap.png"),
         )
 
     print("\nDone.")
