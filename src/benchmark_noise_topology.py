@@ -512,6 +512,7 @@ def main():
     )
     args = parser.parse_args()
 
+    os.makedirs("results", exist_ok=True)
     np.random.seed(42)
 
     noise_levels = [0.02, 0.04, 0.10, 0.15, 0.20, 0.25]

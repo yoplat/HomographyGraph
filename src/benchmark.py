@@ -645,6 +645,7 @@ def main(start_from: int = 1):
       • Experiment 4: γ ∈ [0.0, 0.6], n=25, σ=0.05, ρ=0.2 (plain vs. IRLS)
       • Experiment 5: real image data (reprojection error)
     """
+    os.makedirs("results", exist_ok=True)
     N_TRIALS = 50
     # ---- Experiment 1: varying nodes ----
     if start_from <= 1:
